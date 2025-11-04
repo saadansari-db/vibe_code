@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Excuse Email Draft Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              DEFAULT: '#3b82f6',
+              dark: '#1d4ed8'
+            },
+            secondary: {
+              DEFAULT: '#64748b',
+              dark: '#475569'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <style>
+    /* Ensure equal-height columns */
+    .items-stretch { align-items: stretch; }
+  </style>
+  </head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="root"></div>
+
+  <script type="text/javascript">
+    const { useState } = React;
+
+    function Spinner() {
+      return (
+        React.createElement('svg', {
+            className: "animate-spin h-5 w-5 text-white",
+            xmlns: "http://www.w3.org/2000/svg", fill: "none", viewBox: "0 0 24 24"
+          },
+          React.createElement('circle', { className: "opacity-25", cx: "12", cy: "12", r: "10", stroke: "currentColor", "stroke-width": "4" }),
+          React.createElement('path', { className: "opacity-75", fill: "currentColor", d: "M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" })
+        )
+      );
+    }
+
+    function App() {
+      const [category, setCategory] = useState("Running Late");
+      const [tone, setTone] = useState("Sincere");
+      const [seriousness, setSeriousness] = useState(3);
+      const [recipientName, setRecipientName] = useState("");
+      const [senderName, setSenderName] = useState("");
+      const [etaWhen, setEtaWhen] = useState("");
+
+      const [subject, setSubject] = useState("");
+      const [body, setBody] = useState("");
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState("");
+      const [copied, setCopied] = useState(false);
+
+      const resetForm = () => {
+        setCategory("Running Late");
+        setTone("Sincere");
+        setSeriousness(3);
+        setRecipientName("");
+        setSenderName("");
+        setEtaWhen("");
+        setSubject("");
+        setBody("");
+        setError("");
+        setCopied(false);
+      };
+
+      const validate = () => {
+        if (!recipientName.trim()) return "Recipient name is required.";
+        if (!senderName.trim()) return "Sender name is required.";
+        if (!etaWhen.trim()) return "ETA/When is required.";
+        return null;
+      };
+
+      const generate = async () => {
+        setError("");
+        setCopied(false);
+        const v = validate();
+        if (v) { setError(v); return; }
+
+        setLoading(true);
+        try {
+          const res = await fetch("/api/generate-excuse", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              category,
+              tone,
+              seriousness: Number(seriousness),
+              recipient_name: recipientName.trim(),
+              sender_name: senderName.trim(),
+              eta_when: etaWhen.trim()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            throw new Error(data.error || `Request failed with status ${res.status}`);
+          }
+          setSubject(data.subject || "Excuse Email");
+          setBody(data.body || "");
+        } catch (e) {
+          setError(e.message || "Something went wrong.");
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const copyAll = async () => {
+        const content = `Subject: ${subject || "Excuse Email"}\n\n${body || ""}`;
+        try {
+          await navigator.clipboard.writeText(content);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch (e) {
+          setError("Failed to copy to clipboard.");
+        }
+      };
+
+      const seriousnessLabels = {
+        1: "Very Silly",
+        2: "Playful",
+        3: "Balanced",
+        4: "Professional",
+        5: "Serious"
+      };
+
+      return (
+        React.createElement("div", { className: "max-w-6xl mx-auto p-6" },
+          React.createElement("header", { className: "mb-6" },
+            React.createElement("h1", { className: "text-3xl font-bold text-slate-900" }, "Excuse Email Draft Tool"),
+            React.createElement("p", { className: "text-slate-600" }, "Powered by Databricks Model Serving LLM")
+          ),
+
+          React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch" },
+            React.createElement("div", { className: "bg-white rounded-xl shadow border border-slate-200 p-5 flex flex-col" },
+              React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                React.createElement("div", null,
+                  React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" }, "Category"),
+                  React.createElement("select", {
+                      className: "w-full rounded-lg border-slate-300 focus:ring-primary focus:border-primary",
+                      value: category, onChange: (e) => setCategory(e.target.value)
+                    },
+                    ["Running Late","Missed Meeting","Deadline","WFH/OOO","Social","Travel"].map(c =>
+                      React.createElement("option", { key: c, value: c }, c)
+                    )
+                  )
+                ),
+                React.createElement("div", null,
+                  React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" }, "Tone"),
+                  React.createElement("select", {
+                      className: "w-full rounded-lg border-slate-300 focus:ring-primary focus:border-primary",
+                      value: tone, onChange: (e) => setTone(e.target.value)
+                    },
+                    ["Sincere","Playful","Corporate"].map(t =>
+                      React.createElement("option", { key: t, value: t }, t)
+                    )
+                  )
+                ),
+              ),
+
+              React.createElement("div", { className: "mt-4" },
+                React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" },
+                  `Seriousness (${seriousness} - ${seriousnessLabels[seriousness]})`
+                ),
+                React.createElement("input", {
+                  type: "range", min: "1", max: "5", step: "1",
+                  value: seriousness,
+                  onChange: (e) => setSeriousness(Number(e.target.value)),
+                  className: "w-full accent-primary"
+                }),
+                React.createElement("div", { className: "flex justify-between text-xs text-slate-500 mt-1" },
+                  [1,2,3,4,5].map(n => React.createElement("span", { key: n }, n))
+                )
+              ),
+
+              React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 mt-4" },
+                React.createElement("div", null,
+                  React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" }, "Recipient Name"),
+                  React.createElement("input", {
+                    type: "text",
+                    className: "w-full rounded-lg border-slate-300 focus:ring-primary focus:border-primary",
+                    value: recipientName, onChange: (e) => setRecipientName(e.target.value),
+                    placeholder: "Alex"
+                  })
+                ),
+                React.createElement("div", null,
+                  React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" }, "Sender Name"),
+                  React.createElement("input", {
+                    type: "text",
+                    className: "w-full rounded-lg border-slate-300 focus:ring-primary focus:border-primary",
+                    value: senderName, onChange: (e) => setSenderName(e.target.value),
+                    placeholder: "Mona"
+                  })
+                ),
+                React.createElement("div", { className: "md:col-span-2" },
+                  React.createElement("label", { className: "block text-sm font-medium text-slate-700 mb-1" }, "ETA / When"),
+                  React.createElement("input", {
+                    type: "text",
+                    className: "w-full rounded-lg border-slate-300 focus:ring-primary focus:border-primary",
+                    value: etaWhen, onChange: (e) => setEtaWhen(e.target.value),
+                    placeholder: "15 minutes"
+                  })
+                )
+              ),
+
+              React.createElement("div", { className: "mt-5 flex items-center gap-3" },
+                React.createElement("button", {
+                    onClick: generate,
+                    disabled: loading,
+                    className: "inline-flex items-center justify-center px-4 py-2 rounded-lg text-white bg-primary hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed"
+                  },
+                  loading ? React.createElement(Spinner, null) : "Generate"
+                ),
+                React.createElement("button", {
+                    onClick: resetForm,
+                    disabled: loading,
+                    className: "px-4 py-2 rounded-lg text-white bg-secondary hover:bg-secondary-dark disabled:opacity-50"
+                  },
+                  "Clear"
+                )
+              ),
+
+              error ? React.createElement("div", { className: "mt-4 text-sm text-red-600" }, error) : null
+            ),
+
+            React.createElement("div", { className: "bg-white rounded-xl shadow border border-slate-200 p-5 flex flex-col" },
+              React.createElement("div", { className: "flex-1" },
+                (!subject && !body && !loading) && React.createElement("div", { className: "text-slate-500 italic" }, "Your excuse email will appear here…"),
+                loading && React.createElement("div", { className: "flex items-center gap-2 text-slate-600" },
+                  React.createElement(Spinner, null),
+                  React.createElement("span", null, "Generating...")
+                ),
+                (!!subject || !!body) && !loading && React.createElement(React.Fragment, null,
+                  React.createElement("div", { className: "mb-3" },
+                    React.createElement("span", { className: "font-semibold" }, "Subject: "),
+                    React.createElement("span", null, subject || "Excuse Email")
+                  ),
+                  React.createElement("div", { className: "whitespace-pre-wrap leading-relaxed" }, body || "")
+                )
+              ),
+              React.createElement("div", { className: "pt-4 flex items-center justify-between" },
+                React.createElement("button", {
+                    onClick: copyAll,
+                    disabled: loading || (!subject && !body),
+                    className: "px-4 py-2 rounded-lg text-white bg-primary hover:bg-primary-dark disabled:opacity-50"
+                  },
+                  copied ? "Copied!" : "Copy to Clipboard"
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
+
+
